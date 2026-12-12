@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Caja contratista adoquines</title>
-<meta name="claude:search" content="Prototipo de app de caja y finanzas para un contratista de adoquinado. Muestra si alcanza la plata el viernes, el retiro de sueldo sugerido, el flujo de las próximas semanas, la rentabilidad por obra, los acopios, las deudas y los gastos personales. Tiene carga rápida de pagos y cobros e importación simulada de extractos bancarios. Parecido a una app de finanzas o de flujo de caja para pymes de la construcción.">
+<meta name="claude:search" content="Prototipo de app de caja y finanzas para un contratista de adoquinado. Muestra si alcanza la plata el viernes, el retiro de sueldo sugerido, el flujo de las próximas semanas, la rentabilidad por obra, los acopios, las deudas y los gastos personales. Tiene carga rápida de pagos y cobros, agenda de pagos y cobros futuros e importación simulada de extractos bancarios. Parecido a una app de finanzas o de flujo de caja para pymes de la construcción.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -23,6 +23,10 @@ button{cursor:pointer}
 aside{background:var(--side);color:var(--stone);padding:20px 14px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px}
 .brand{display:flex;gap:10px;align-items:center;font-weight:800;font-size:19px;margin:0 6px 18px;line-height:1.1}
 .brand svg{flex:none}
+#sidenav{display:flex;flex-direction:column;gap:4px}
+.acts{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.mini{min-height:40px;padding:4px 12px;font-size:14px;border-radius:8px;border:1px solid var(--line);background:var(--pan)}
+.nuevo{font-size:12px;background:var(--brick);color:#fff;border-radius:99px;padding:1px 8px;margin-left:6px;vertical-align:middle}
 aside a{color:#cfc9c1;text-decoration:none;padding:11px 12px;border-radius:8px;font-weight:500}
 aside a:hover{background:#262220;color:#fff}
 aside a[aria-current]{background:var(--stone);color:#141210}
@@ -344,11 +348,12 @@ function vInicio(){
 function vSemanas(){
  const P=semanas(),mx=Math.max(...P.w.map(w=>Math.max(w.ins,w.outs)));
  return `<h1>Próximas 6 semanas</h1><p class="sub">Lo que entra y sale cada semana, con tu sueldo descontado. Tocá una semana para ver el detalle.</p>
+ <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px"><button class="btn pri" id="sem-add" style="min-height:52px;font-size:17px">+ Agendar pago o cobro a futuro</button><span class="demo">Ej: "el 15/1 le pago $2.000.000 a Corblock" o "Felipe, todas las semanas".</span></div>
  <div class="card">${P.w.map(w=>`<details${w.k===0?' open':''}><summary><div class="wk"><div><b>${w.lab}</b><div class="demo">${w.k===0?'esta semana':''}</div></div>
   <div class="bars"><div class="bar bi" style="width:${w.ins/mx*100}%" title="Entra ${fmt(w.ins)}"></div><div class="bar bo" style="width:${w.outs/mx*100}%" title="Sale ${fmt(w.outs)}"></div>
   <div class="demo">Entra ${fM(w.ins)} · sale ${fM(w.outs)} · sueldo ${fM(w.ret)}</div></div>
   <div class="fin" style="color:${w.fin<0?'var(--brick)':w.fin<S.cfg.reserva?'var(--warn)':'var(--ok)'}">${fM(w.fin)}<div class="demo" style="font-weight:400">queda</div></div></div></summary>
-  <div class="wkd"><ul class="list">${w.it.map(c=>`<li><span class="n">${esc(c.n)}<small>${fd(c.f)}</small></span><span class="${c.t}">${c.t==='in'?'+':'−'} ${fmt(c.m)}</span></li>`).join('')}
+  <div class="wkd"><ul class="list">${w.it.map(c=>{const i=S.comp.indexOf(c);return `<li><span class="n">${esc(c.n)}${c.nuevo?'<span class="nuevo">nuevo</span>':''}<small>${fd(c.f)}</small></span><span class="acts"><span class="${c.t}">${c.t==='in'?'+':'−'} ${fmt(c.m)}</span><button class="mini" data-ch="${i}">${c.t==='in'?'Ya cobré':'Ya pagué'}</button><button class="mini" data-cd="${i}" aria-label="Borrar ${esc(c.n)}">Borrar</button></span></li>`}).join('')}
   <li><span class="n">Tu sueldo${w.k===0?' (sugerido)':''}</span><span class="out">− ${fmt(w.ret)}</span></li></ul></div></details>`).join('')}</div>
  <p class="demo">Verde: queda más que tu reserva (${fmt(S.cfg.reserva)}). Amarillo: queda menos. Rojo: no alcanza. Compromisos de ejemplo.</p>`;
 }
@@ -452,6 +457,10 @@ function render(){
 }
 
 function bindView(){
+ const sa=$('#sem-add');if(sa)sa.onclick=()=>openW(true);
+ document.querySelectorAll('[data-cd]').forEach(b=>b.onclick=e=>{e.preventDefault();const c=S.comp[+b.dataset.cd];S.comp.splice(+b.dataset.cd,1);save();render();toast('Borrado: '+c.n)});
+ document.querySelectorAll('[data-ch]').forEach(b=>b.onclick=e=>{e.preventDefault();const c=S.comp[+b.dataset.ch];S.comp.splice(+b.dataset.ch,1);
+  S.movs.push({id:Math.random().toString(36).slice(2),f:HOY,t:c.t,m:c.m,cp:c.n,rubro:'Agendado',obra:'General',cta:'san',amb:'E',por:S.user,nota:''});S.ctas[0].s+=c.t==='in'?c.m:-c.m;save();render();toast((c.t==='in'?'Cobrado: ':'Pagado: ')+c.n+'. Se actualizó el saldo de Santander.')});
  document.querySelectorAll('[data-c]').forEach(i=>i.onchange=()=>{S.cfg.costo[i.dataset.c]=Math.max(0,+i.value||0);save();render();$('#c-'+i.dataset.c)?.focus()});
  document.querySelectorAll('[data-f]').forEach(i=>i.onchange=()=>{S.cfg[i.dataset.f]=Math.max(0,+i.value||0);save();render();toast('Actualizado. Mirá el inicio.')});
  document.querySelectorAll('[data-pp]').forEach(b=>b.onclick=()=>{const p=S.pers[+b.dataset.pp];p.ok=!p.ok;save();render()});
@@ -468,15 +477,18 @@ function bindView(){
 
 /* ---------- carga rápida ---------- */
 let W=null;
-function openW(){W={p:S.user==='aye'?1:0,t:S.user==='aye'?'out':null,m:'',cp:null,rubro:null,obra:S.lastObra||'General',cta:'san',amb:S.user==='aye'?'P':'E',nota:''};$('#ov').classList.add('on');drawW()}
+const FIN='2027-01-24';
+function openW(fut){W={p:S.user==='aye'?1:0,t:S.user==='aye'?'out':null,m:'',cp:null,rubro:null,obra:S.lastObra||'General',cta:'san',amb:S.user==='aye'?'P':'E',nota:'',fut:fut===true,fecha:'2026-12-18',rep:false};$('#ov').classList.add('on');drawW()}
 function closeW(){$('#ov').classList.remove('on');W=null;$('#fab').focus()}
 function chips(list,sel,attr){return `<div class="chips">${list.map(x=>{const[v,l,s]=Array.isArray(x)?x:[x,x];return `<button class="chip" ${attr}="${esc(v)}" aria-pressed="${v===sel}">${esc(l)}${s?` <small>${esc(s)}</small>`:''}</button>`}).join('')}</div>`}
 function drawW(){
  const sh=$('#sheet'),st=`<div class="steps">${[0,1,2,3].map(i=>`<i class="${i<=W.p?'on':''}"></i>`).join('')}</div>`;
  const head=t=>`<div class="sh-h"><h2>${t}</h2><button class="x" id="wx" aria-label="Cerrar">×</button></div>`+st;
  const n=+W.m||0;
- if(W.p===0) sh.innerHTML=head('¿Qué hiciste?')+`<div class="two"><button class="bigbtn o" data-t="out">Pagué<small>a un proveedor o un gasto</small></button><button class="bigbtn i" data-t="in">Cobré<small>de una obra o cliente</small></button></div>`;
- if(W.p===1) sh.innerHTML=head(W.t==='in'?'¿Cuánto cobraste?':'¿Cuánto pagaste?')+`<div class="amt">${W.cta==='usd'?'US$ ':'$ '}${n.toLocaleString('es-AR')}</div>
+ const F=W.fut;
+ if(W.p===0) sh.innerHTML=F?head('¿Qué tenés que hacer?')+`<div class="two"><button class="bigbtn o" data-t="out">Tengo que pagar<small>a un proveedor, cuota o impuesto</small></button><button class="bigbtn i" data-t="in">Voy a cobrar<small>certificado, cheque o anticipo</small></button></div>`
+  :head('¿Qué hiciste?')+`<div class="two"><button class="bigbtn o" data-t="out">Pagué<small>a un proveedor o un gasto</small></button><button class="bigbtn i" data-t="in">Cobré<small>de una obra o cliente</small></button></div>`;
+ if(W.p===1) sh.innerHTML=head(W.t==='in'?(F?'¿Cuánto vas a cobrar?':'¿Cuánto cobraste?'):(F?'¿Cuánto tenés que pagar?':'¿Cuánto pagaste?'))+`<div class="amt">${W.cta==='usd'?'US$ ':'$ '}${n.toLocaleString('es-AR')}</div>
   <div class="keys">${['1','2','3','4','5','6','7','8','9','000','0','⌫'].map(k=>`<button data-k="${k}" aria-label="${k==='⌫'?'Borrar':k}">${k}</button>`).join('')}</div>
   <div class="nav-b">${S.user==='jere'?'<button class="btn" id="wb">Atrás</button>':''}<button class="btn pri" id="wn" ${n?'':'disabled'}>Siguiente</button></div>`;
  if(W.p===2){
@@ -486,12 +498,16 @@ function drawW(){
    if(S.user==='jere') g=RUBROS.map(r=>`<div class="grp">${r.g}</div>${chips(r.items.map(i=>[r.g+'|'+i,i,r.det?.[i]]),W.rubro+'|'+W.cp,'data-cpr')}`).join('');
    g+=`<div class="grp">Personal</div>${chips(PERS.map(i=>['Personal|'+i,i]),W.rubro+'|'+W.cp,'data-cpr')}`;
   }
-  sh.innerHTML=head(W.t==='in'?'¿Quién te pagó?':'¿A quién le pagaste?')+g+`<div class="nav-b"><button class="btn" id="wb">Atrás</button></div>`;
+  sh.innerHTML=head(W.t==='in'?(F?'¿Quién te va a pagar?':'¿Quién te pagó?'):(F?'¿A quién le tenés que pagar?':'¿A quién le pagaste?'))+g+`<div class="nav-b"><button class="btn" id="wb">Atrás</button></div>`;
  }
  if(W.p===3){
-  sh.innerHTML=head('Confirmá')+`<div class="amt" style="font-size:32px">${W.t==='in'?'Cobraste':'Pagaste'} ${W.cta==='usd'?usd(n):fmt(n)}<div style="font-size:18px;font-weight:500">${W.t==='in'?'de':'a'} ${esc(W.cp)}</div></div>
+  const verbo=W.t==='in'?(F?'Vas a cobrar':'Cobraste'):(F?'Tenés que pagar':'Pagaste');
+  sh.innerHTML=head('Confirmá')+`<div class="amt" style="font-size:32px">${verbo} ${W.cta==='usd'?usd(n):fmt(n)}<div style="font-size:18px;font-weight:500">${W.t==='in'?'de':'a'} ${esc(W.cp)}</div></div>
+  <div class="grp">¿Cuándo?</div>${chips([['0','Ya está hecho'],['1','Es a futuro']],F?'1':'0','data-fut')}
+  ${F?`<div class="kv" style="margin-top:8px"><label class="field">Fecha<input type="date" id="wfecha" min="${HOY}" max="${FIN}" value="${W.fecha}"></label></div>
+   ${W.amb==='E'?`<div class="grp">¿Se repite?</div>${chips([['0','Una sola vez'],['1','Todas las semanas']],W.rep?'1':'0','data-rep')}`:''}`:''}
   ${W.amb==='E'?`<div class="grp">¿De qué obra?</div>${chips([...OBRAS,'General'],W.obra,'data-ob')}`:''}
-  <div class="grp">¿De dónde salió la plata?</div>${chips(S.ctas.map(c=>[c.id,c.n]),W.cta,'data-cta')}
+  ${F?'':`<div class="grp">¿De dónde salió la plata?</div>${chips(S.ctas.map(c=>[c.id,c.n]),W.cta,'data-cta')}`}
   ${S.user==='jere'?`<div class="grp">Es de…</div>${chips([['E','Empresa'],['P','Personal']],W.amb,'data-amb')}`:''}
   <label class="field" style="margin-top:14px">Nota (opcional)<input id="wnota" value="${esc(W.nota)}" placeholder="Ej: 2 viajes con pluma"></label>
   <div class="nav-b"><button class="btn" id="wb">Atrás</button><button class="btn pri" id="ws">Guardar</button></div>`;
@@ -507,7 +523,24 @@ function drawW(){
  on('[data-cta]',b=>{W.cta=b.dataset.cta;drawW()});
  on('[data-amb]',b=>{W.amb=b.dataset.amb;drawW()});
  const ni=$('#wnota');if(ni)ni.oninput=()=>W.nota=ni.value;
+ on('[data-fut]',b=>{W.fut=b.dataset.fut==='1';drawW()});
+ on('[data-rep]',b=>{W.rep=b.dataset.rep==='1';drawW()});
+ const fi=$('#wfecha');if(fi)fi.onchange=()=>W.fecha=fi.value;
  on('#ws',()=>{
+  if(W.fut){
+   if(!W.fecha||W.fecha<HOY){toast('Elegí una fecha de hoy en adelante');return}
+   const nota=W.nota.trim();
+   if(W.amb==='P'){
+    S.pers.push({n:W.cp+(nota?' · '+nota:''),m:n,v:W.fecha,tit:S.user==='jere'?'Agustín':'Colaborador',ok:false});
+    const f=W.fecha,cp=W.cp;save();closeW();location.hash='personal';render();toast(`Agendado: ${cp} ${fmt(n)}, vence el ${fd(f)}`);return;
+   }
+   const name=W.cp+(W.obra!=='General'?' · '+W.obra:'')+(nota?' · '+nota:'');
+   const d=pd(W.fecha);let k=0;
+   do{S.comp.push({f:ds(d),t:W.t,m:n,n:name,nuevo:true});k++;d.setDate(d.getDate()+7)}while(W.rep&&ds(d)<=FIN);
+   S.lastObra=W.obra;save();
+   const msg=`${W.t==='in'?'Vas a cobrar':'Tenés que pagar'} ${fmt(n)} · ${name} · ${k>1?k+' semanas desde el '+fd(W.fecha):fd(W.fecha)}`;
+   closeW();location.hash='semanas';render();toast('Agendado: '+msg);return;
+  }
   const m={id:Math.random().toString(36).slice(2),f:HOY,t:W.t,m:n,cp:W.cp,rubro:W.rubro,obra:W.amb==='E'?W.obra:'—',cta:W.cta,amb:W.amb,por:S.user,nota:W.nota.trim()};
   S.movs.push(m);const c=S.ctas.find(x=>x.id===W.cta);c.s+=W.t==='in'?n:-n;
   if(W.amb==='E')S.lastObra=W.obra;save();
