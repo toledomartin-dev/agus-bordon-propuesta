@@ -24,6 +24,10 @@ aside{background:var(--side);color:var(--stone);padding:20px 14px;position:stick
 .brand{display:flex;gap:10px;align-items:center;font-weight:800;font-size:19px;margin:0 6px 18px;line-height:1.1}
 .brand svg{flex:none}
 #sidenav{display:flex;flex-direction:column;gap:4px}
+.gg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.gbtn{min-height:88px;border-radius:14px;border:2px solid var(--line);background:var(--bg);text-align:left;padding:12px 14px;font-size:19px;font-weight:800;display:grid;align-content:center;gap:2px}
+.gbtn small{font-size:13px;font-weight:400;color:var(--mut)}
+.gbtn:hover{border-color:var(--brick)}
 .acts{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 .mini{min-height:40px;padding:4px 12px;font-size:14px;border-radius:8px;border:1px solid var(--line);background:var(--pan)}
 .nuevo{font-size:12px;background:var(--brick);color:#fff;border-radius:99px;padding:1px 8px;margin-left:6px;vertical-align:middle}
@@ -478,7 +482,7 @@ function bindView(){
 /* ---------- carga rápida ---------- */
 let W=null;
 const FIN='2027-01-24';
-function openW(fut){W={p:S.user==='aye'?1:0,t:S.user==='aye'?'out':null,m:'',cp:null,rubro:null,obra:S.lastObra||'General',cta:'san',amb:S.user==='aye'?'P':'E',nota:'',fut:fut===true,fecha:'2026-12-18',rep:false};$('#ov').classList.add('on');drawW()}
+function openW(fut){W={p:S.user==='aye'?1:0,t:S.user==='aye'?'out':null,m:'',cp:null,rubro:null,obra:S.lastObra||'General',cta:'san',amb:S.user==='aye'?'P':'E',nota:'',grp:null,fut:fut===true,fecha:'2026-12-18',rep:false};$('#ov').classList.add('on');drawW()}
 function closeW(){$('#ov').classList.remove('on');W=null;$('#fab').focus()}
 function chips(list,sel,attr){return `<div class="chips">${list.map(x=>{const[v,l,s]=Array.isArray(x)?x:[x,x];return `<button class="chip" ${attr}="${esc(v)}" aria-pressed="${v===sel}">${esc(l)}${s?` <small>${esc(s)}</small>`:''}</button>`}).join('')}</div>`}
 function drawW(){
@@ -495,10 +499,13 @@ function drawW(){
   let g='';
   if(W.t==='in') g=`<div class="grp">Obras</div>${chips(OBRAS,W.cp,'data-cp')}<div class="grp">Otros</div>${chips(['Otro ingreso','Venta de dólares'],W.cp,'data-cp')}`;
   else{
-   if(S.user==='jere') g=RUBROS.map(r=>`<div class="grp">${r.g}</div>${chips(r.items.map(i=>[r.g+'|'+i,i,r.det?.[i]]),W.rubro+'|'+W.cp,'data-cpr')}`).join('');
-   g+=`<div class="grp">Personal</div>${chips(PERS.map(i=>['Personal|'+i,i]),W.rubro+'|'+W.cp,'data-cpr')}`;
+   const G=[...(S.user==='jere'?RUBROS:[]),{g:'Personal',items:PERS}];
+   const sel=S.user==='jere'?W.grp:'Personal';
+   if(!sel) g=`<div class="gg">${G.map(r=>`<button class="gbtn" data-grp="${esc(r.g)}">${esc(r.g)}<small>${esc(r.items.slice(0,3).join(', '))}${r.items.length>3?'…':''}</small></button>`).join('')}</div>`;
+   else{const r=G.find(x=>x.g===sel);g=`<div class="grp" style="font-size:17px;color:var(--ink);font-weight:700">${esc(r.g)}</div>${chips(r.items.map(i=>[r.g+'|'+i,i,r.det?.[i]]),W.rubro+'|'+W.cp,'data-cpr')}`}
   }
-  sh.innerHTML=head(W.t==='in'?(F?'¿Quién te va a pagar?':'¿Quién te pagó?'):(F?'¿A quién le tenés que pagar?':'¿A quién le pagaste?'))+g+`<div class="nav-b"><button class="btn" id="wb">Atrás</button></div>`;
+  const vg=W.t==='out'&&W.grp&&S.user==='jere';
+  sh.innerHTML=head(W.t==='in'?(F?'¿Quién te va a pagar?':'¿Quién te pagó?'):(F?'¿A quién le tenés que pagar?':'¿A quién le pagaste?'))+g+`<div class="nav-b"><button class="btn" id="wb">${vg?'← Otros grupos':'Atrás'}</button></div>`;
  }
  if(W.p===3){
   const verbo=W.t==='in'?(F?'Vas a cobrar':'Cobraste'):(F?'Tenés que pagar':'Pagaste');
@@ -513,7 +520,8 @@ function drawW(){
   <div class="nav-b"><button class="btn" id="wb">Atrás</button><button class="btn pri" id="ws">Guardar</button></div>`;
  }
  const on=(s,f)=>sh.querySelectorAll(s).forEach(b=>b.onclick=()=>f(b));
- on('#wx',closeW);on('#wb',()=>{W.p--;drawW()});
+ on('#wx',closeW);on('#wb',()=>{if(W.p===2&&W.grp&&S.user==='jere')W.grp=null;else W.p--;drawW()});
+ on('[data-grp]',b=>{W.grp=b.dataset.grp;drawW()});
  on('[data-t]',b=>{W.t=b.dataset.t;W.p=1;drawW()});
  on('[data-k]',b=>{const k=b.dataset.k;W.m=k==='⌫'?W.m.slice(0,-1):(W.m+k).replace(/^0+/,'').slice(0,12);drawW()});
  on('#wn',()=>{W.p=2;drawW()});
@@ -547,7 +555,7 @@ function drawW(){
   const msg=`${W.t==='in'?'Cobraste':'Pagaste'} ${W.cta==='usd'?usd(n):fmt(n)} ${W.t==='in'?'de':'a'} ${W.cp}${W.amb==='E'?' · '+W.obra:''}`;
   closeW();render();toast('Guardado: '+msg);
  });
- sh.querySelector('button.bigbtn,[data-k],.chip,#ws')?.focus();
+ sh.querySelector('button.bigbtn,.gbtn,[data-k],.chip,#ws')?.focus();
 }
 let tt;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),3200)}
 function reset(){S=seed();save();location.hash='inicio';render();toast('Demo reiniciada')}
